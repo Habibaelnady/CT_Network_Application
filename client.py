@@ -7,7 +7,7 @@ from config import SERVER_HOST, PORT, DOWNLOAD_DIR, FILE_CHUNK_SIZE
 from protocol import LineReader, frame_message, sha256_file
 
 send_lock = threading.Lock()
-pending_uploads: dict[str, str] = {}   # filename -> local path
+pending_uploads: dict[str, str] = {} 
 stopping = threading.Event()
 
 def send_to_server(sock: socket.socket, message: str) -> None:
@@ -124,7 +124,7 @@ def main() -> None:
                     continue
             send_to_server(sock, message)
             if message.upper() == "LOGOUT":
-                time.sleep(0.5)  # Let the "Goodbye" reply arrive.
+                time.sleep(0.5)
                 break
     except (KeyboardInterrupt, EOFError, OSError):
         pass

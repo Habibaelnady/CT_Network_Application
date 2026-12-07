@@ -11,34 +11,38 @@ COMMAND_ARGUMENTS = {
     "PRIVATE": 2,
     "USERS": 0,
     "LIST_FILES": 0,
-    "UPLOAD": 3,       # UPLOAD|filename|size|sha256
-    "DOWNLOAD": 1,     # DOWNLOAD|filename
-    "RUN": 1,          # RUN|TIME
-    "FILE_OK": 1,      # Receiver says: hash matched
-    "FILE_ERROR": 1,   # Receiver says: hash did not match
+    "UPLOAD": 3,       
+    "DOWNLOAD": 1,    
+    "RUN": 1,          
+    "FILE_OK": 1,      
+    "FILE_ERROR": 1, 
     "HELP": 0,
     "LOGOUT": 0,
 }
+def build_message(command: str, *args) -> str:
+    return DELIMITER.join([command, *(str(arg) for arg in args)])
 
 def parse_message(raw_message: str):
     raw_message = raw_message.strip()
     if not raw_message:
         return "", []
     command, separator, rest = raw_message.partition(DELIMITER)
-    command = command.upper()
+    command = command.strip().upper()
     expected = COMMAND_ARGUMENTS.get(command)
     if expected is None or not separator:
         return command, []
     if expected <= 1:
-        return command, [rest]  # Keep the whole text (MSG text may contain "|").
+        return command, [rest]  
     return command, rest.split(DELIMITER, expected - 1)
 
 def validate_command(command: str, args: list[str]):
     if command not in COMMAND_ARGUMENTS:
-        return False, "ERROR|Unknown command"
+        return False, build_message("ERROR", "Unknown command")
     expected = COMMAND_ARGUMENTS[command]
     if len(args) != expected:
-        return False, f"ERROR|{command} expects {expected} argument(s)"
+        return False, build_message("ERROR", f"{command} expects {expected} argument(s)")
+#Mazen
+#Add protocol-level argument checks here if needed(rejecting empty/whitespace-only arguments or invalid characters).
     return True, ""
 
 def frame_message(message: str) -> bytes:
@@ -55,20 +59,20 @@ def sha256_file(path: str) -> str:
     return sha.hexdigest()
 
 class LineReader:
-    """Reads text lines and raw file bytes from the same TCP socket."""
-
     def __init__(self, sock: socket.socket) -> None:
         self.sock = sock
         self.buffer = b""
 
     def read_line(self) -> str:
         while b"\n" not in self.buffer:
+#Mazen
+# Enforce a maximum line/buffer length here
             data = self.sock.recv(RECV_SIZE)
             if not data:
                 raise ConnectionError("Connection closed")
             self.buffer += data
         line, self.buffer = self.buffer.split(b"\n", 1)
-        return line.decode(ENCODING).strip()
+        return line.decode(ENCODING, errors="replace").strip()
 
     def read_chunks(self, size: int):
         remaining = size

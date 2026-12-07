@@ -3,14 +3,14 @@ Communication Technology - Final Project
 Only Python standard library is used (socket, threading, hashlib, logging...).
 
 FILES
-  server.py        Server: accepts clients (one thread each), commands, files, logging
-  client.py        CLI client: sends commands, uploads/downloads files
-  protocol.py      Message parsing/validation, SHA-256 helper, line/bytes reader
-  config.py        Shared settings (host, port, chunk size, folders)
-  server_files/    Files stored on the server (clients can list/download them)
-  downloads/       Files downloaded by clients are saved here
-  server.log       Created automatically by the server (all events)
-  sample_upload.txt  A sample file you can use to test UPLOAD
+  server.py                       Server: accepts clients (one thread each), commands, files, logging
+  client.py                       CLI client: sends commands, uploads/downloads files
+  protocol.py                     Message building/parsing/validation, SHA-256 helper, line/bytes reader
+  config.py                       Shared settings (host, port, chunk size, folders)
+  server_files/                   Files stored on the server (clients can list/download them)
+  server_files/sample_upload.txt  A sample file you can use to test UPLOAD and DOWNLOAD
+  downloads/                      Files downloaded by clients are saved here
+  server.log                      Created automatically by the server (all events)
 
 HOW TO RUN
 1) Start the server (on the server PC):
@@ -51,7 +51,7 @@ DEMO STEPS
   1. Start server.py (shows IP/port).
   2. Open 3 clients and LOGIN as ali, sara, omar. Try LOGIN|ali again (rejected).
   3. USERS, LIST_FILES, MSG|hello, PRIVATE|sara|hi
-  4. UPLOAD|sample_upload.txt  then  DOWNLOAD|sample_upload.txt (hashes match)
+  4. UPLOAD|server_files/sample_upload.txt  then  DOWNLOAD|sample_upload.txt (hashes match)
   5. RUN|TIME, RUN|HOSTNAME, RUN|SERVER_INFO
   6. Errors: RUN|delete, DOWNLOAD|missing.txt, a wrong command
   7. Open server.log to show all events.
