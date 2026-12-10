@@ -4,9 +4,22 @@ import platform
 import socket
 import threading
 from datetime import datetime
-from config import HOST, PORT, SERVER_FILES_DIR, LOG_FILE, MAX_FILE_SIZE, FILE_CHUNK_SIZE
+from config import HOST, PORT, SERVER_FILES_DIR, LOG_FILE, FILE_CHUNK_SIZE
 from protocol import (LineReader, build_message, parse_message,
                       validate_command, frame_message, sha256_file)
+from security import (
+    ReceiveLimiter,
+    SecurityError,
+    get_upload_paths,
+    normalize_command,
+    resolve_safe_path,
+    setup_security_logging,
+    validate_message,
+    validate_run_command,
+    validate_upload,
+    validate_username,
+    verify_file_integrity,
+)
 
 clients: dict[socket.socket, str] = {}
 clients_lock = threading.Lock()
@@ -18,17 +31,22 @@ def list_server_files() -> list[str]:
              if os.path.isfile(os.path.join(SERVER_FILES_DIR, n)) and not n.endswith(".part")]
     return sorted(names)
 
+
 def cmd_time() -> str:
     return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
 
 def cmd_hostname() -> str:
     return socket.gethostname()
 
+
 def cmd_server_info() -> str:
     return f"{platform.system()} {platform.release()}, Python {platform.python_version()}"
 
+
 def cmd_list_files() -> str:
     return ",".join(list_server_files()) or "(no files)"
+
 
 ALLOWED_COMMANDS = {
     "TIME": cmd_time,
@@ -36,21 +54,7 @@ ALLOWED_COMMANDS = {
     "SERVER_INFO": cmd_server_info,
     "LIST_FILES": cmd_list_files,
 }
-#Mazen
-# Return None if the input is valid, or an error string
-# if it should be rejected. You may import MAX_FILE_SIZE from config or DELIMITER from protocol when implementing these checks
-def validate_username(username: str) -> str | None:
-    #Validate LOGIN username (empty name, '|' or ',', length)
-    return None
-def validate_message(text: str) -> str | None:
-    #Validate MSG and PRIVATE text (empty message, max length)
-    return None
-def validate_filename(name: str) -> str | None:
-    #Prevent path traversal ('/', '\\', '..') and '.part' filenames
-    return None
-def validate_upload(filename: str, size: int, expected_hash: str) -> str | None:
-    #Check file size against MAX_FILE_SIZE and validate 64-char hex SHA-256
-    return None
+
 
 def setup_logging() -> None:
     logging.basicConfig(
@@ -58,16 +62,19 @@ def setup_logging() -> None:
         format="%(asctime)s [%(levelname)s] %(message)s",
         handlers=[logging.FileHandler(LOG_FILE, encoding="utf-8"), logging.StreamHandler()],
     )
+    setup_security_logging()
+
 
 def get_local_ip() -> str:
     probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
-        probe.connect(("8.8.8.8", 80))  
+        probe.connect(("8.8.8.8", 80))
         return probe.getsockname()[0]
     except OSError:
         return "127.0.0.1"
     finally:
         probe.close()
+
 
 def send_line(sock: socket.socket, message: str) -> None:
     with clients_lock:
@@ -76,6 +83,7 @@ def send_line(sock: socket.socket, message: str) -> None:
         raise OSError("Client is not connected")
     with lock:
         sock.sendall(frame_message(message))
+
 
 def send_file(sock: socket.socket, header: str, path: str) -> None:
     with clients_lock:
@@ -90,9 +98,11 @@ def send_file(sock: socket.socket, header: str, path: str) -> None:
                 break
             sock.sendall(chunk)
 
+
 def get_username(sock: socket.socket):
     with clients_lock:
         return clients.get(sock)
+
 
 def broadcast(message: str, exclude: socket.socket | None = None) -> None:
     with clients_lock:
@@ -119,46 +129,50 @@ def handle_upload(sock: socket.socket, reader: LineReader, args: list[str]) -> N
     expected_hash = expected_hash.lower()
     try:
         size = int(size_text)
-        if size < 0:
-            raise ValueError
     except ValueError:
         logging.warning("Upload failed from %s: invalid size %r", username, size_text)
         send_line(sock, build_message("ERROR", "Invalid file size"))
         return
-    error = validate_filename(filename) or validate_upload(filename, size, expected_hash)
+    error = validate_upload(filename, size, expected_hash)
     if error:
         logging.warning("Upload rejected from %s (%s): %s", username, filename, error)
         send_line(sock, build_message("ERROR", error))
         return
-    final_path = os.path.join(SERVER_FILES_DIR, filename)
-    temp_path = final_path + ".part"
+    try:
+        final_path, temp_path = get_upload_paths(filename, SERVER_FILES_DIR)
+        limiter = ReceiveLimiter(size)
+    except (SecurityError, FileExistsError) as exc:
+        logging.warning("Upload rejected from %s (%s): %s", username, filename, exc)
+        send_line(sock, build_message("ERROR", str(exc)))
+        return
     logging.info("Upload started: %s uploads %s (%d bytes)", username, filename, size)
     send_line(sock, build_message("READY", filename))
     try:
         with open(temp_path, "wb") as file:
             for chunk in reader.read_chunks(size):
+                limiter.add(len(chunk))
                 file.write(chunk)
+        limiter.finish()
     except ConnectionError:
-        if os.path.exists(temp_path):
-            os.remove(temp_path)
+        temp_path.unlink(missing_ok=True)
         logging.error("Upload interrupted: %s from %s", filename, username)
         raise
-    except OSError as exc:
-        if os.path.exists(temp_path):
-            os.remove(temp_path)
-        logging.error("Upload write error for %s from %s: %s", filename, username, exc)
-        send_line(sock, build_message("FILE_ERROR", filename, "Server could not save file"))
+    except (SecurityError, OSError) as exc:
+        temp_path.unlink(missing_ok=True)
+        logging.error("Upload error for %s from %s: %s", filename, username, exc)
+        send_line(sock, build_message("FILE_ERROR", filename, str(exc)))
         return
-    actual_hash = sha256_file(temp_path)
-    if actual_hash == expected_hash:
+    result = verify_file_integrity(temp_path, expected_hash, expected_size=size)
+    if result.ok:
         os.replace(temp_path, final_path)
-        logging.info("Upload OK: %s from %s (SHA-256 %s)", filename, username, actual_hash)
-        send_line(sock, build_message("FILE_OK", filename, actual_hash))
+        logging.info("Upload OK: %s from %s (SHA-256 %s)", filename, username, result.actual_hash)
+        send_line(sock, build_message("FILE_OK", filename, result.actual_hash))
     else:
-        os.remove(temp_path)
+        temp_path.unlink(missing_ok=True)
         logging.error("Upload INTEGRITY ERROR: %s from %s (expected %s, got %s)",
-                      filename, username, expected_hash, actual_hash)
-        send_line(sock, build_message("FILE_ERROR", filename, "Integrity error: SHA-256 mismatch"))
+                      filename, username, expected_hash, result.actual_hash)
+        send_line(sock, build_message("FILE_ERROR", filename,
+                                      result.error or "Integrity error: SHA-256 mismatch"))
 
 
 def handle_download(sock: socket.socket, args: list[str]) -> None:
@@ -168,22 +182,21 @@ def handle_download(sock: socket.socket, args: list[str]) -> None:
         send_line(sock, build_message("ERROR", "Please LOGIN first"))
         return
     filename = args[0].strip()
-    error = validate_filename(filename)
-    if error:
-        logging.warning("Download rejected for %s (%s): %s", username, filename, error)
-        send_line(sock, build_message("ERROR", error))
+    try:
+        path = resolve_safe_path(filename, SERVER_FILES_DIR)
+    except SecurityError as exc:
+        logging.warning("Download rejected for %s (%s): %s", username, filename, exc)
+        send_line(sock, build_message("ERROR", str(exc)))
         return
-    path = os.path.join(SERVER_FILES_DIR, filename)
-    if not os.path.isfile(path):
+    if not path.is_file():
         logging.warning("Download failed: %s requested missing file %s", username, filename)
         send_line(sock, build_message("ERROR", f"File not found: {filename}"))
         return
-    size = os.path.getsize(path)
-    file_hash = sha256_file(path)
+    size = path.stat().st_size
+    file_hash = sha256_file(str(path))
     logging.info("Download started: %s downloads %s (%d bytes, SHA-256 %s)",
                  username, filename, size, file_hash)
-    send_file(sock, build_message("FILE", filename, size, file_hash), path)
-
+    send_file(sock, build_message("FILE", filename, size, file_hash), str(path))
 
 
 def handle_command(sock: socket.socket, command: str, args: list[str]):
@@ -241,7 +254,11 @@ def handle_command(sock: socket.socket, command: str, args: list[str]):
         logging.info("File list requested by %s", username)
         return build_message("FILES", cmd_list_files()), False
     if command == "RUN":
-        name = args[0].strip().upper()
+        error = validate_run_command(args[0])
+        if error:
+            logging.warning("Rejected command from %s: RUN %s", username, args[0])
+            return build_message("ERROR", error), False
+        name = normalize_command(args[0])
         function = ALLOWED_COMMANDS.get(name)
         if function is None:
             logging.warning("Rejected command from %s: RUN %s", username, args[0])
@@ -354,5 +371,7 @@ def main() -> None:
         logging.info("Server stopped")
     finally:
         server.close()
+
+
 if __name__ == "__main__":
     main()

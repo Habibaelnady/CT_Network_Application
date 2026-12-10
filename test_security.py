@@ -1,9 +1,5 @@
-"""
-test_security.py - unit tests for security.py
-
-Run from the project folder:
-    python -m unittest test_security -v
-"""
+#Run:
+# python -m unittest test_security -v
 import hashlib
 import logging
 import os
@@ -39,7 +35,7 @@ class TempDirTestCase(unittest.TestCase):
         return path
 
 
-# ---------------------------------------------------------------- usernames
+# usernames
 class TestUsername(unittest.TestCase):
     def test_valid(self):
         for name in ["Mazen", "zema222", "user_123", "abc", "a" * 20, "___", "123"]:
@@ -66,7 +62,7 @@ class TestUsername(unittest.TestCase):
         self.assertIsNotNone(validate_username("a" * 21))
 
 
-# ----------------------------------------------------------------- messages
+#messages
 class TestMessage(unittest.TestCase):
     def test_valid(self):
         for text in ["hello", "hi | there", "مرحبا", "a" * security.MAX_MESSAGE_LENGTH]:
@@ -80,7 +76,7 @@ class TestMessage(unittest.TestCase):
                 self.assertIsInstance(validate_message(text), str)
 
 
-# ----------------------------------------------------------------- commands
+#commands
 class TestRunCommand(unittest.TestCase):
     def test_allow_list_contents(self):
         self.assertEqual(ALLOWED_COMMANDS,
@@ -110,7 +106,7 @@ class TestRunCommand(unittest.TestCase):
         self.assertEqual(normalize_command(None), "")
 
 
-# ---------------------------------------------------------------- filenames
+#filenames
 class TestFilename(unittest.TestCase):
     def test_valid(self):
         for name in ["report.txt", "My File.pdf", "photo-1.JPG", "data_2026.csv",
@@ -163,7 +159,7 @@ class TestFilename(unittest.TestCase):
         self.assertNotIn("secret", validate_filename("../secret.txt"))
 
 
-# -------------------------------------------------------------------- sizes
+#sizes
 class TestFileSize(unittest.TestCase):
     def test_valid(self):
         for size in [1, 1024, LIMIT_50MB - 1, LIMIT_50MB]:
@@ -210,7 +206,7 @@ class TestValidateUpload(unittest.TestCase):
         self.assertIsInstance(validate_upload(None, None, None), str)
 
 
-# ---------------------------------------------------------- safe file paths
+#safe file paths
 class TestSafePaths(TempDirTestCase):
     def test_resolve_inside_base(self):
         path = resolve_safe_path("hello.txt", self.dir)
@@ -272,7 +268,7 @@ class TestSafePaths(TempDirTestCase):
             get_upload_paths("evil.exe", self.dir)
 
 
-# ---------------------------------------------------------- receive limiter
+#receive limiter
 class TestReceiveLimiter(unittest.TestCase):
     def test_exact_transfer(self):
         limiter = ReceiveLimiter(10)
@@ -314,7 +310,7 @@ class TestReceiveLimiter(unittest.TestCase):
         self.assertIn("50 bytes", validate_file_size(51, max_size=50))
 
 
-# ------------------------------------------------------------------- SHA-256
+#SHA-256
 class TestCalculateHash(TempDirTestCase):
     def test_known_vectors(self):
         self.assertEqual(calculate_hash(self.make_file("abc.txt", b"abc")), ABC_SHA256)
@@ -336,7 +332,7 @@ class TestCalculateHash(TempDirTestCase):
         with self.assertRaises(FileNotFoundError):
             calculate_hash(self.dir / "missing.txt")
         with self.assertRaises(OSError):
-            calculate_hash(self.dir)  # a directory
+            calculate_hash(self.dir) 
         for bad in [None, 5, b"x.txt"]:
             with self.assertRaises(TypeError):
                 calculate_hash(bad)
@@ -401,7 +397,7 @@ class TestVerifyIntegrity(TempDirTestCase):
                 self.assertIsInstance(result.error, str)
 
 
-# ------------------------------------------------------------------ logging
+#logging
 class TestSecurityLogging(TempDirTestCase):
     def test_rejections_are_logged(self):
         with self.assertLogs("security", level="WARNING") as logs:
@@ -436,7 +432,7 @@ class TestSecurityLogging(TempDirTestCase):
         handlers = [h for h in logger.handlers if isinstance(h, logging.FileHandler)]
         try:
             self.assertEqual(len(handlers), 1)
-            security.setup_security_logging(log_path)          # idempotent
+            security.setup_security_logging(log_path)          
             self.assertEqual(
                 len([h for h in logger.handlers if isinstance(h, logging.FileHandler)]), 1)
             validate_filename("../x.txt")

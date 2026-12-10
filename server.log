@@ -1,0 +1,36 @@
+2026-12-10 05:54:35,534 [INFO] Server started on 0.0.0.0:5000 (clients connect to 192.168.1.9:5000)
+2026-12-11 00:22:14,964 [INFO] Server started on 0.0.0.0:5000 (clients connect to 192.168.1.9:5000)
+2026-12-11 00:22:31,826 [INFO] Connected: ('127.0.0.1', 51617)
+2026-12-11 00:22:34,200 [INFO] Connected: ('127.0.0.1', 51618)
+2026-12-11 00:22:36,496 [INFO] Connected: ('127.0.0.1', 51620)
+2026-12-11 00:23:03,866 [INFO] Login: ali
+2026-12-11 00:23:12,538 [INFO] Login: sara
+2026-12-11 00:23:24,178 [WARNING] Login rejected (duplicate username): ali
+2026-12-11 00:23:34,560 [INFO] Login: omar
+2026-12-11 00:23:41,478 [INFO] Users list requested by ali
+2026-12-11 00:24:02,438 [INFO] Public message from sara
+2026-12-11 00:24:18,556 [INFO] Private message: omar -> ali
+2026-12-11 00:24:36,658 [INFO] File list requested by ali
+2026-12-11 00:24:58,236 [INFO] Upload started: sara uploads sample_upload.txt (27370 bytes)
+2026-12-11 00:24:58,236 [INFO] INTEGRITY OK: 'C:\\Users\\kuro0\\CT_Network_Application\\server_files\\sample_upload.txt.2d... (sha256=23763f15c5fc43a316858d408b482fe0119bf9fd820f0ca7bcffaf2c34f1f89f)
+2026-12-11 00:24:58,236 [INFO] Upload OK: sample_upload.txt from sara (SHA-256 23763f15c5fc43a316858d408b482fe0119bf9fd820f0ca7bcffaf2c34f1f89f)
+2026-12-11 00:25:20,881 [INFO] Download started: omar downloads sample_upload.txt (27370 bytes, SHA-256 23763f15c5fc43a316858d408b482fe0119bf9fd820f0ca7bcffaf2c34f1f89f)
+2026-12-11 00:25:20,883 [INFO] Download verified by omar: sample_upload.txt (SHA-256 match)
+2026-12-11 00:25:49,260 [WARNING] REJECTED [COMMAND] Command not allowed. Allowed commands: HOSTNAME, LIST_FILES, SERVER_INFO, TIME (input='TIME, RUN|HOSTNAME, RUN|SERVER_INFO, RUN|LIST_FILES')
+2026-12-11 00:25:49,260 [WARNING] Rejected command from ali: RUN TIME, RUN|HOSTNAME, RUN|SERVER_INFO, RUN|LIST_FILES
+2026-12-11 00:25:58,221 [INFO] Command executed: ali ran TIME
+2026-12-11 00:26:08,834 [INFO] Command executed: ali ran HOSTNAME
+2026-12-11 00:26:17,533 [INFO] Command executed: ali ran SERVER_INFO
+2026-12-11 00:26:38,248 [INFO] Command executed: ali ran LIST_FILES
+2026-12-11 00:26:46,699 [WARNING] REJECTED [COMMAND] Command not allowed. Allowed commands: HOSTNAME, LIST_FILES, SERVER_INFO, TIME (input='delete')
+2026-12-11 00:26:46,699 [WARNING] Rejected command from sara: RUN delete
+2026-12-11 00:27:06,043 [WARNING] Download failed: sara requested missing file missing.txt
+2026-12-11 00:27:15,599 [WARNING] REJECTED [PATH] Invalid filename: folders and '..' are not allowed (input='../server.py')
+2026-12-11 00:27:15,599 [WARNING] Download rejected for sara (../server.py): Invalid filename: folders and '..' are not allowed
+2026-12-11 00:27:25,192 [WARNING] Invalid request from ('127.0.0.1', 51618): 'BADCMD' (ERROR|Unknown command)
+2026-12-11 00:27:55,901 [INFO] Logout: omar
+2026-12-11 00:27:55,901 [INFO] Disconnected: ('127.0.0.1', 51620)
+2026-12-11 00:34:38,687 [INFO] Logout: ali
+2026-12-11 00:34:38,687 [INFO] Disconnected: ('127.0.0.1', 51617)
+2026-12-11 00:34:44,002 [INFO] Logout: sara
+2026-12-11 00:34:44,005 [INFO] Disconnected: ('127.0.0.1', 51618)

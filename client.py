@@ -7,40 +7,51 @@ from config import SERVER_HOST, PORT, DOWNLOAD_DIR, FILE_CHUNK_SIZE
 from protocol import LineReader, frame_message, sha256_file
 
 send_lock = threading.Lock()
-pending_uploads: dict[str, str] = {} 
+pending_uploads: dict[str, str] = {}
 stopping = threading.Event()
+
 
 def send_to_server(sock: socket.socket, message: str) -> None:
     with send_lock:
         sock.sendall(frame_message(message))
 
+
 def show(text: str) -> None:
     print("\n<", text)
     print("> ", end="", flush=True)
 
+
 def receive_download(sock, reader, filename, size, expected_hash) -> None:
     os.makedirs(DOWNLOAD_DIR, exist_ok=True)
     path = os.path.join(DOWNLOAD_DIR, os.path.basename(filename))
-    with open(path, "wb") as file:
-        for chunk in reader.read_chunks(size):
-            file.write(chunk)
-    actual_hash = sha256_file(path)
+    temp_path = path + ".part"
+    try:
+        with open(temp_path, "wb") as file:
+            for chunk in reader.read_chunks(size):
+                file.write(chunk)
+    except (ConnectionError, OSError):
+        if os.path.exists(temp_path):
+            os.remove(temp_path)
+        raise
+    actual_hash = sha256_file(temp_path)
     if actual_hash == expected_hash.lower():
+        os.replace(temp_path, path)
         show(f"FILE_OK|{filename} saved to {path}\n"
              f"  Expected SHA-256: {expected_hash}\n"
              f"  Actual SHA-256:   {actual_hash}\n"
              f"  Hashes match - download complete.")
         send_to_server(sock, f"FILE_OK|{filename}")
     else:
-        os.remove(path)
+        os.remove(temp_path)
         show(f"FILE_ERROR|{filename} - Integrity error: SHA-256 mismatch!\n"
              f"  Expected SHA-256: {expected_hash}\n"
              f"  Actual SHA-256:   {actual_hash}\n"
              f"  Download failed and the file was deleted.")
         send_to_server(sock, f"FILE_ERROR|{filename}")
 
+
 def send_upload(sock: socket.socket, filename: str) -> None:
-    path = pending_uploads.get(filename)
+    path = pending_uploads.pop(filename, None)
     if path is None:
         return
     with send_lock:
@@ -50,6 +61,7 @@ def send_upload(sock: socket.socket, filename: str) -> None:
                 if not chunk:
                     break
                 sock.sendall(chunk)
+
 
 def receive_messages(sock: socket.socket) -> None:
     reader = LineReader(sock)
@@ -77,6 +89,7 @@ def receive_messages(sock: socket.socket) -> None:
     except OSError:
         pass
 
+
 def prepare_upload(message: str):
     path = message.split("|", 1)[1].strip().strip('"')
     if not os.path.isfile(path):
@@ -88,6 +101,7 @@ def prepare_upload(message: str):
     pending_uploads[filename] = path
     print(f"Local SHA-256 of {filename}: {file_hash}")
     return f"UPLOAD|{filename}|{size}|{file_hash}"
+
 
 def main() -> None:
     host = sys.argv[1] if len(sys.argv) > 1 else SERVER_HOST
@@ -131,6 +145,7 @@ def main() -> None:
     finally:
         stopping.set()
         sock.close()
+
 
 if __name__ == "__main__":
     main()

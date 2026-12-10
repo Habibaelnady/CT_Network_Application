@@ -1,0 +1,4 @@
+2026-12-11 00:24:58,236 [INFO] [security] INTEGRITY OK: 'C:\\Users\\kuro0\\CT_Network_Application\\server_files\\sample_upload.txt.2d... (sha256=23763f15c5fc43a316858d408b482fe0119bf9fd820f0ca7bcffaf2c34f1f89f)
+2026-12-11 00:25:49,260 [WARNING] [security] REJECTED [COMMAND] Command not allowed. Allowed commands: HOSTNAME, LIST_FILES, SERVER_INFO, TIME (input='TIME, RUN|HOSTNAME, RUN|SERVER_INFO, RUN|LIST_FILES')
+2026-12-11 00:26:46,699 [WARNING] [security] REJECTED [COMMAND] Command not allowed. Allowed commands: HOSTNAME, LIST_FILES, SERVER_INFO, TIME (input='delete')
+2026-12-11 00:27:15,599 [WARNING] [security] REJECTED [PATH] Invalid filename: folders and '..' are not allowed (input='../server.py')

@@ -1,26 +1,3 @@
-"""
-security.py - Validation & Security module (owner: Mazen)
-
-Used by server.py (and optionally client.py) to validate everything that
-comes from the network before it is used.
-
-Conventions
------------
-* validate_*() functions return ``None`` when the input is valid, or a short
-  human-readable error ``str`` when it must be rejected. This matches the
-  stubs already present in server.py, e.g.::
-
-      error = validate_filename(name)
-      if error:
-          send_line(sock, build_message("ERROR", error))
-
-* Error messages never echo client input, so they are safe to send back.
-* Functions that build file-system paths or hash files raise ``SecurityError``
-  (or a standard exception, documented per function).
-* Every rejection is written to the "security" logger (security.log).
-
-Standard library only. Python 3.10+.
-"""
 from __future__ import annotations
 
 import hashlib
@@ -32,25 +9,23 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Union
 
-try:  # Limits live in config.py, but this module also works on its own.
+try:  
     import config as _config
-except ImportError:  # pragma: no cover
+except ImportError:  
     _config = None
 
 PathLike = Union[str, Path]
 
 
 def _cfg(name: str, default):
-    """Read a setting from config.py, falling back to a safe default."""
     return getattr(_config, name, default)
 
 
-# --------------------------------------------------------------------------
-# Settings (override any of them in config.py)
-# --------------------------------------------------------------------------
+# Settings
+
 _BASE_DIR = Path(__file__).resolve().parent
 
-MAX_FILE_SIZE: int = _cfg("MAX_FILE_SIZE", 50 * 1024 * 1024)      # 50 MB
+MAX_FILE_SIZE: int = _cfg("MAX_FILE_SIZE", 50 * 1024 * 1024)   
 USERNAME_MIN_LENGTH: int = _cfg("USERNAME_MIN_LENGTH", 3)
 USERNAME_MAX_LENGTH: int = _cfg("USERNAME_MAX_LENGTH", 20)
 MAX_FILENAME_LENGTH: int = _cfg("MAX_FILENAME_LENGTH", 100)
@@ -65,14 +40,12 @@ ALLOWED_EXTENSIONS: frozenset[str] = frozenset(_cfg("ALLOWED_EXTENSIONS", {
     ".docx", ".xlsx", ".pptx", ".zip",
 }))
 
-# The only commands RUN may execute (allow-list). server.py maps each name to
-# a predefined Python function; nothing else is ever executed.
+
 ALLOWED_COMMANDS: frozenset[str] = frozenset(
     {"TIME", "HOSTNAME", "SERVER_INFO", "LIST_FILES"}
 )
 
-# Strict patterns. fullmatch() is used everywhere: unlike "$", it does not
-# accept a trailing newline ("abc\n").
+
 _USERNAME_RE = re.compile(r"[A-Za-z0-9_]+")
 _FILENAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._ ()\-]*")
 _SHA256_RE = re.compile(r"[0-9a-fA-F]{64}")
@@ -94,35 +67,25 @@ __all__ = [
 ]
 
 
-# --------------------------------------------------------------------------
 # Exceptions
-# --------------------------------------------------------------------------
-class SecurityError(Exception):
-    """Base class. ``str(exc)`` is a safe message to send to the client."""
+class SecurityError(Exception): #A safe message to send to the client
+    pass
 
 
-class PathSecurityError(SecurityError):
-    """A path would leave the storage directory or is otherwise unsafe."""
+class PathSecurityError(SecurityError): #A path would leave the storage directory or is otherwise unsafe
+    pass
+
+class TransferLimitExceeded(SecurityError): #More bytes were received than declared
+    pass
 
 
-class TransferLimitExceeded(SecurityError):
-    """More bytes were received than were declared / allowed."""
-
-
-# --------------------------------------------------------------------------
 # Security logging
-# --------------------------------------------------------------------------
 security_logger = logging.getLogger("security")
-security_logger.addHandler(logging.NullHandler())  # silent until configured
+security_logger.addHandler(logging.NullHandler())
 
 
 def setup_security_logging(log_file: PathLike | None = None,
                            level: int = logging.INFO) -> logging.Logger:
-    """Attach a file handler writing to security.log (safe to call twice).
-
-    Records still propagate to the root logger, so with server.py's
-    ``logging.basicConfig`` they also appear in server.log and on the console.
-    """
     path = Path(log_file or SECURITY_LOG_FILE).resolve()
     for handler in security_logger.handlers:
         if isinstance(handler, logging.FileHandler) and \
@@ -137,22 +100,18 @@ def setup_security_logging(log_file: PathLike | None = None,
 
 
 def _short(value) -> str:
-    """repr() escapes newlines/control chars (prevents log injection)."""
     text = repr(value)
     return text if len(text) <= 80 else text[:77] + "..."
 
 
 def _reject(kind: str, reason: str, value=None) -> str:
-    """Log a rejected input and return the reason for the caller."""
     security_logger.warning("REJECTED [%s] %s (input=%s)", kind, reason, _short(value))
     return reason
 
 
-# --------------------------------------------------------------------------
-# A. Username / message validation
-# --------------------------------------------------------------------------
+#Username / message validation
 def validate_username(username) -> str | None:
-    """Rules: str, 3-20 chars, only A-Z a-z 0-9 and underscore."""
+    # Rules: str, 3-20 chars, only A-Z a-z 0-9 and underscore
     if not isinstance(username, str):
         return _reject("USERNAME", "Username must be a string", username)
     if not username:
@@ -171,8 +130,6 @@ def validate_username(username) -> str | None:
 
 
 def validate_message(text) -> str | None:
-    """Rules for MSG / PRIVATE text: str, not blank, <= MAX_MESSAGE_LENGTH,
-    no control characters."""
     if not isinstance(text, str):
         return _reject("MESSAGE", "Message must be a string", text)
     if not text.strip():
@@ -185,18 +142,12 @@ def validate_message(text) -> str | None:
     return None
 
 
-# --------------------------------------------------------------------------
-# B. Command validation (RUN allow-list)
-# --------------------------------------------------------------------------
+# Command validation
 def normalize_command(command) -> str:
-    """Strip + upper-case a RUN argument. Returns "" for non-strings."""
     return command.strip().upper() if isinstance(command, str) else ""
 
 
 def validate_run_command(command) -> str | None:
-    """Accept only an exact allow-listed name ("time" is accepted, because
-    server.py upper-cases it). Extra arguments, separators, or anything not in
-    ALLOWED_COMMANDS is rejected: "TIME now", "TIME;ls", "rm -rf /"."""
     if not isinstance(command, str):
         return _reject("COMMAND", "Command must be a string", command)
     if normalize_command(command) not in ALLOWED_COMMANDS:
@@ -207,13 +158,8 @@ def validate_run_command(command) -> str | None:
     return None
 
 
-# --------------------------------------------------------------------------
-# C. Filename validation
-# --------------------------------------------------------------------------
+# Filename validation
 def validate_filename(filename) -> str | None:
-    """A bare file name only: strict character whitelist, allowed extension,
-    no path parts, no '..', no Windows reserved names. Never trusts the client:
-    this is checked again by resolve_safe_path()."""
     if not isinstance(filename, str):
         return _reject("FILENAME", "Filename must be a string", filename)
     if not filename.strip():
@@ -240,17 +186,13 @@ def validate_filename(filename) -> str | None:
     return None
 
 
-# --------------------------------------------------------------------------
-# D. File size / hash-format validation
-# --------------------------------------------------------------------------
+#File size / hash-format validation
 def _format_size(nbytes: int) -> str:
     mb = 1024 * 1024
     return f"{nbytes / mb:g} MB" if nbytes >= mb else f"{nbytes} bytes"
 
 
 def validate_file_size(size, max_size: int | None = None) -> str | None:
-    """Declared size must be an int (not bool), 1 <= size <= max_size.
-    Empty (0-byte) uploads are rejected by design."""
     limit = MAX_FILE_SIZE if max_size is None else max_size
     if isinstance(size, bool) or not isinstance(size, int):
         return _reject("SIZE", "File size must be an integer", size)
@@ -262,7 +204,6 @@ def validate_file_size(size, max_size: int | None = None) -> str | None:
 
 
 def validate_hash_format(file_hash) -> str | None:
-    """A SHA-256 hex digest is exactly 64 hex characters."""
     if not isinstance(file_hash, str) or not _SHA256_RE.fullmatch(file_hash.strip()):
         return _reject("HASH", "Invalid SHA-256 hash (expected 64 hex characters)", file_hash)
     return None
@@ -270,27 +211,18 @@ def validate_hash_format(file_hash) -> str | None:
 
 def validate_upload(filename, size, expected_hash,
                     max_size: int | None = None) -> str | None:
-    """Validate the full UPLOAD metadata (name, size, hash) before READY is sent."""
     return (validate_filename(filename)
             or validate_file_size(size, max_size)
             or validate_hash_format(expected_hash))
 
 
-# --------------------------------------------------------------------------
-# F. Safe file storage
-# --------------------------------------------------------------------------
+#Safe file storage
 def _base_dir(base_dir: PathLike | None) -> Path:
     return Path(base_dir if base_dir is not None else SERVER_FILES_DIR).resolve()
 
 
 def resolve_safe_path(filename: str, base_dir: PathLike | None = None) -> Path:
-    """Return the absolute path of ``filename`` inside the storage directory.
 
-    Raises:
-        SecurityError: the filename fails validate_filename().
-        PathSecurityError: the resolved path is not directly inside base_dir
-            (traversal, absolute path, or a symlink pointing elsewhere).
-    """
     error = validate_filename(filename)
     if error:
         raise SecurityError(error)
@@ -308,16 +240,6 @@ def resolve_safe_path(filename: str, base_dir: PathLike | None = None) -> Path:
 
 def get_upload_paths(filename: str, base_dir: PathLike | None = None,
                      overwrite: bool = True) -> tuple[Path, Path]:
-    """Return ``(final_path, temp_path)`` for an upload.
-
-    The temp path ends in ``.part`` and contains a random id, so two clients
-    uploading the same name never write to the same temp file. The caller
-    writes to temp_path, verifies the hash, then ``os.replace(temp, final)``.
-
-    Raises:
-        SecurityError / PathSecurityError: unsafe name or path.
-        FileExistsError: file exists and ``overwrite`` is False.
-    """
     final = resolve_safe_path(filename, base_dir)
     candidate = _base_dir(base_dir) / filename
     if candidate.is_symlink() or (final.exists() and not final.is_file()):
@@ -330,19 +252,7 @@ def get_upload_paths(filename: str, base_dir: PathLike | None = None,
     return final, temp
 
 
-# --------------------------------------------------------------------------
-# D (cont.). Enforce limits on bytes actually received
-# --------------------------------------------------------------------------
 class ReceiveLimiter:
-    """Counts received bytes and stops a transfer that exceeds what was declared
-    (or MAX_FILE_SIZE). The client's declared size is never trusted blindly.
-
-        limiter = ReceiveLimiter(size)          # SecurityError if size invalid
-        for chunk in reader.read_chunks(size):
-            limiter.add(len(chunk))             # TransferLimitExceeded if too much
-            file.write(chunk)
-        limiter.finish()                        # SecurityError if incomplete
-    """
 
     def __init__(self, declared_size: int, max_size: int | None = None) -> None:
         error = validate_file_size(declared_size, max_size)
@@ -369,17 +279,8 @@ class ReceiveLimiter:
             raise SecurityError("Incomplete transfer")
 
 
-# --------------------------------------------------------------------------
-# E. SHA-256
-# --------------------------------------------------------------------------
+#SHA-256
 def calculate_hash(file_path: PathLike, chunk_size: int | None = None) -> str:
-    """SHA-256 hex digest (lower-case) of a file, read in chunks.
-
-    Raises:
-        TypeError: file_path is not str/Path.
-        ValueError: chunk_size is not a positive int.
-        OSError (FileNotFoundError, IsADirectoryError, PermissionError...).
-    """
     if not isinstance(file_path, (str, Path)):
         raise TypeError("file_path must be a str or Path")
     size = HASH_CHUNK_SIZE if chunk_size is None else chunk_size
@@ -394,7 +295,6 @@ def calculate_hash(file_path: PathLike, chunk_size: int | None = None) -> str:
 
 @dataclass(frozen=True)
 class IntegrityResult:
-    """Outcome of verify_file_integrity(). ``bool(result)`` is ``result.ok``."""
     ok: bool
     expected_hash: str | None
     actual_hash: str | None
@@ -412,12 +312,6 @@ def _integrity_failed(expected, actual, error: str, path) -> IntegrityResult:
 
 def verify_file_integrity(file_path: PathLike, expected_hash: str,
                           expected_size: int | None = None) -> IntegrityResult:
-    """Hash the file on disk and compare with the hash the client declared.
-
-    Never raises for expected problems (missing file, bad hash text, wrong
-    size, unreadable file): it returns ``IntegrityResult(ok=False, error=...)``.
-    The transfer is verified only when ``result.ok`` is True.
-    """
     if not isinstance(expected_hash, str) or not _SHA256_RE.fullmatch(expected_hash.strip()):
         return _integrity_failed(None, None, "Invalid expected SHA-256 format", file_path)
     expected = expected_hash.strip().lower()
