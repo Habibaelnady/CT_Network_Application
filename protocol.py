@@ -1,6 +1,6 @@
 import hashlib
 import socket
-from config import ENCODING, RECV_SIZE, FILE_CHUNK_SIZE, HASH_CHUNK_SIZE
+from config import ENCODING, RECV_SIZE, FILE_CHUNK_SIZE, HASH_CHUNK_SIZE, MAX_LINE_LENGTH
 
 DELIMITER = "|"
 MESSAGE_END = "\n"
@@ -65,12 +65,12 @@ class LineReader:
 
     def read_line(self) -> str:
         while b"\n" not in self.buffer:
-#Mazen
-# Enforce a maximum line/buffer length here
             data = self.sock.recv(RECV_SIZE)
             if not data:
                 raise ConnectionError("Connection closed")
             self.buffer += data
+            if b"\n" not in self.buffer and len(self.buffer) > MAX_LINE_LENGTH:
+                raise ConnectionError("Line too long")
         line, self.buffer = self.buffer.split(b"\n", 1)
         return line.decode(ENCODING, errors="replace").strip()
 
