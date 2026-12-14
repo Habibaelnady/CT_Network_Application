@@ -99,11 +99,29 @@ def validate_filename(filename) -> str | None:
 
 
 def validate_file_size(size, max_size: int | None = None) -> str | None:
-    limit = MAX_FILE_SIZE if max_size is None else max_size
+    if max_size is None:
+        limit = MAX_FILE_SIZE
+    else:
+        if isinstance(max_size, bool) or not isinstance(max_size, int):
+            return _reject("SIZE", "Maximum file size must be an integer", max_size)
+
+        if max_size <= 0:
+            return _reject("SIZE", "Maximum file size must be positive", max_size)
+
+        if max_size > MAX_FILE_SIZE:
+            return _reject("SIZE", "Maximum file size exceeds the server limit", max_size)
+
+        limit = max_size
+
     if isinstance(size, bool) or not isinstance(size, int):
         return _reject("SIZE", "File size must be an integer", size)
-    if size <= 0 or size > limit:
-        return _reject("SIZE", f"File size must be between 1 and {limit} bytes", size)
+
+    if size <= 0:
+        return _reject("SIZE", "File is empty or size is invalid", size)
+
+    if size > limit:
+        return _reject("SIZE", f"File too large (max {limit} bytes)", size)
+
     return None
 
 
@@ -186,21 +204,43 @@ class IntegrityResult:
         return self.ok
 
 
-def verify_file_integrity(file_path, expected_hash: str, expected_size: int | None = None) -> IntegrityResult:
-    if validate_hash_format(expected_hash):
+def verify_file_integrity(file_path, expected_hash: str,
+                          expected_size: int | None = None) -> IntegrityResult:
+
+    if not isinstance(expected_hash, str) or not _SHA256_RE.fullmatch(expected_hash.strip()):
         return IntegrityResult(False, None, None, "Invalid expected SHA-256 format")
+
     expected = expected_hash.strip().lower()
+
+    # Validate expected file size
+    if expected_size is not None:
+        if isinstance(expected_size, bool) or not isinstance(expected_size, int) or expected_size < 0:
+            return IntegrityResult(False, expected, None, "Invalid expected file size")
+
     try:
         path = Path(file_path)
+
         if not path.is_file():
             return IntegrityResult(False, expected, None, "File not found")
+
         if expected_size is not None and path.stat().st_size != expected_size:
             return IntegrityResult(False, expected, None, "File size does not match declared size")
+
         actual = calculate_hash(path)
-    except OSError:
+
+    except (OSError, TypeError):
         return IntegrityResult(False, expected, None, "File could not be read")
+
     if not hmac.compare_digest(actual, expected):
-        security_logger.error("INTEGRITY FAILED: %s (expected=%s actual=%s)", repr(str(path))[:80], expected, actual)
+        security_logger.error(
+            "INTEGRITY FAILED: %s (expected=%s actual=%s)",
+            repr(str(path))[:80], expected, actual
+        )
         return IntegrityResult(False, expected, actual, "Integrity error: SHA-256 mismatch")
-    security_logger.info("INTEGRITY OK: %s (sha256=%s)", repr(str(path))[:80], actual)
+
+    security_logger.info(
+        "INTEGRITY OK: %s (sha256=%s)",
+        repr(str(path))[:80], actual
+    )
+
     return IntegrityResult(True, expected, actual)
