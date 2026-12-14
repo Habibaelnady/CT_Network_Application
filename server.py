@@ -4,9 +4,8 @@ import platform
 import socket
 import threading
 from datetime import datetime
-from config import HOST, PORT, SERVER_FILES_DIR, LOG_FILE, FILE_CHUNK_SIZE
-from protocol import (LineReader, build_message, parse_message,
-                      validate_command, frame_message, sha256_file)
+from config import ALLOWED_COMMANDS, ALLOWED_EXTENSIONS, FILE_CHUNK_SIZE, HOST, LOG_FILE, PORT, SERVER_FILES_DIR
+from protocol import LineReader, build_message, frame_message, parse_message, sha256_file, validate_command
 from security import (
     ReceiveLimiter,
     SecurityError,
@@ -27,32 +26,19 @@ send_locks: dict[socket.socket, threading.Lock] = {}
 
 
 def list_server_files() -> list[str]:
-    names = [n for n in os.listdir(SERVER_FILES_DIR)
-             if os.path.isfile(os.path.join(SERVER_FILES_DIR, n)) and not n.endswith(".part")]
-    return sorted(names)
+    return sorted(
+        n for n in os.listdir(SERVER_FILES_DIR)
+        if os.path.isfile(os.path.join(SERVER_FILES_DIR, n))
+        and not n.endswith(".part")
+        and os.path.splitext(n)[1].lower() in ALLOWED_EXTENSIONS
+    )
 
 
-def cmd_time() -> str:
-    return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-
-
-def cmd_hostname() -> str:
-    return socket.gethostname()
-
-
-def cmd_server_info() -> str:
-    return f"{platform.system()} {platform.release()}, Python {platform.python_version()}"
-
-
-def cmd_list_files() -> str:
-    return ",".join(list_server_files()) or "(no files)"
-
-
-ALLOWED_COMMANDS = {
-    "TIME": cmd_time,
-    "HOSTNAME": cmd_hostname,
-    "SERVER_INFO": cmd_server_info,
-    "LIST_FILES": cmd_list_files,
+COMMAND_HANDLERS = {
+    "TIME": lambda: datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+    "HOSTNAME": socket.gethostname,
+    "SERVER_INFO": lambda: f"{platform.system()} {platform.release()}, Python {platform.python_version()}",
+    "LIST_FILES": lambda: ",".join(list_server_files()) or "(no files)",
 }
 
 
@@ -76,26 +62,23 @@ def get_local_ip() -> str:
         probe.close()
 
 
-def send_line(sock: socket.socket, message: str) -> None:
+def _get_lock(sock: socket.socket) -> threading.Lock:
     with clients_lock:
         lock = send_locks.get(sock)
     if lock is None:
         raise OSError("Client is not connected")
-    with lock:
+    return lock
+
+
+def send_line(sock: socket.socket, message: str) -> None:
+    with _get_lock(sock):
         sock.sendall(frame_message(message))
 
 
 def send_file(sock: socket.socket, header: str, path: str) -> None:
-    with clients_lock:
-        lock = send_locks.get(sock)
-    if lock is None:
-        raise OSError("Client is not connected")
-    with open(path, "rb") as file, lock:
+    with open(path, "rb") as file, _get_lock(sock):
         sock.sendall(frame_message(header))
-        while True:
-            chunk = file.read(FILE_CHUNK_SIZE)
-            if not chunk:
-                break
+        while chunk := file.read(FILE_CHUNK_SIZE):
             sock.sendall(chunk)
 
 
@@ -119,12 +102,7 @@ def broadcast(message: str, exclude: socket.socket | None = None) -> None:
                 pass
 
 
-def handle_upload(sock: socket.socket, reader: LineReader, args: list[str]) -> None:
-    username = get_username(sock)
-    if not username:
-        logging.warning("Upload rejected (not logged in)")
-        send_line(sock, build_message("ERROR", "Please LOGIN first"))
-        return
+def handle_upload(sock: socket.socket, reader: LineReader, username: str, args: list[str]) -> None:
     filename, size_text, expected_hash = (a.strip() for a in args)
     expected_hash = expected_hash.lower()
     try:
@@ -141,7 +119,7 @@ def handle_upload(sock: socket.socket, reader: LineReader, args: list[str]) -> N
     try:
         final_path, temp_path = get_upload_paths(filename, SERVER_FILES_DIR)
         limiter = ReceiveLimiter(size)
-    except (SecurityError, FileExistsError) as exc:
+    except SecurityError as exc:
         logging.warning("Upload rejected from %s (%s): %s", username, filename, exc)
         send_line(sock, build_message("ERROR", str(exc)))
         return
@@ -161,7 +139,7 @@ def handle_upload(sock: socket.socket, reader: LineReader, args: list[str]) -> N
         temp_path.unlink(missing_ok=True)
         logging.error("Upload error for %s from %s: %s", filename, username, exc)
         send_line(sock, build_message("FILE_ERROR", filename, str(exc)))
-        return
+        raise ConnectionError("Upload aborted") from exc
     result = verify_file_integrity(temp_path, expected_hash, expected_size=size)
     if result.ok:
         os.replace(temp_path, final_path)
@@ -175,12 +153,7 @@ def handle_upload(sock: socket.socket, reader: LineReader, args: list[str]) -> N
                                       result.error or "Integrity error: SHA-256 mismatch"))
 
 
-def handle_download(sock: socket.socket, args: list[str]) -> None:
-    username = get_username(sock)
-    if not username:
-        logging.warning("Download rejected (not logged in)")
-        send_line(sock, build_message("ERROR", "Please LOGIN first"))
-        return
+def handle_download(sock: socket.socket, username: str, args: list[str]) -> None:
     filename = args[0].strip()
     try:
         path = resolve_safe_path(filename, SERVER_FILES_DIR)
@@ -199,29 +172,25 @@ def handle_download(sock: socket.socket, args: list[str]) -> None:
     send_file(sock, build_message("FILE", filename, size, file_hash), str(path))
 
 
-def handle_command(sock: socket.socket, command: str, args: list[str]):
+def handle_command(sock: socket.socket, username: str | None, command: str, args: list[str]):
     if command == "LOGIN":
-        username = args[0].strip()
-        error = validate_username(username)
+        name = args[0].strip()
+        error = validate_username(name)
         if error:
-            logging.warning("Login rejected (invalid username %r): %s", username, error)
+            logging.warning("Login rejected (invalid username %r): %s", name, error)
             return build_message("ERROR", error), False
         with clients_lock:
             if sock in clients:
                 return build_message("ERROR", "Already logged in"), False
-            if username in clients.values():
-                logging.warning("Login rejected (duplicate username): %s", username)
+            if any(u.lower() == name.lower() for u in clients.values()):
+                logging.warning("Login rejected (duplicate username): %s", name)
                 return build_message("ERROR", "Username already in use"), False
-            clients[sock] = username
-        logging.info("Login: %s", username)
-        broadcast(build_message("INFO", f"{username} joined"), exclude=sock)
-        return build_message("OK", f"Welcome {username}"), False
+            clients[sock] = name
+        logging.info("Login: %s", name)
+        broadcast(build_message("INFO", f"{name} joined"), exclude=sock)
+        return build_message("OK", f"Welcome {name}"), False
     if command == "HELP":
         return build_message("HELP", "LOGIN,MSG,PRIVATE,USERS,LIST_FILES,UPLOAD,DOWNLOAD,RUN,LOGOUT"), False
-    username = get_username(sock)
-    if not username:
-        logging.warning("Command %s rejected (client not logged in)", command)
-        return build_message("ERROR", "Please LOGIN first"), False
     if command == "MSG":
         error = validate_message(args[0])
         if error:
@@ -231,11 +200,14 @@ def handle_command(sock: socket.socket, command: str, args: list[str]):
         return build_message("OK", "Message sent"), False
     if command == "PRIVATE":
         target_name, text = args[0].strip(), args[1]
+        if target_name.lower() == username.lower():
+            logging.warning("Private message rejected: %s tried to message self", username)
+            return build_message("ERROR", "Cannot send a private message to yourself"), False
         error = validate_message(text)
         if error:
             return build_message("ERROR", error), False
         with clients_lock:
-            target = next((s for s, n in clients.items() if n == target_name), None)
+            target = next((s for s, n in clients.items() if n.lower() == target_name.lower()), None)
         if target is None:
             logging.warning("Private message failed: %s -> missing user %s", username, target_name)
             return build_message("ERROR", "User not found"), False
@@ -252,18 +224,17 @@ def handle_command(sock: socket.socket, command: str, args: list[str]):
         return build_message("USERS", ",".join(names)), False
     if command == "LIST_FILES":
         logging.info("File list requested by %s", username)
-        return build_message("FILES", cmd_list_files()), False
+        return build_message("FILES", COMMAND_HANDLERS["LIST_FILES"]()), False
     if command == "RUN":
         error = validate_run_command(args[0])
         if error:
             logging.warning("Rejected command from %s: RUN %s", username, args[0])
             return build_message("ERROR", error), False
         name = normalize_command(args[0])
-        function = ALLOWED_COMMANDS.get(name)
-        if function is None:
-            logging.warning("Rejected command from %s: RUN %s", username, args[0])
-            return build_message("ERROR", f"Command not allowed: {args[0]}"), False
-        output = function()
+        handler = COMMAND_HANDLERS.get(name) if name in ALLOWED_COMMANDS else None
+        if handler is None:
+            return build_message("ERROR", "Command not allowed"), False
+        output = handler()
         logging.info("Command executed: %s ran %s", username, name)
         return build_message("RESULT", name, output), False
     if command == "FILE_OK":
@@ -286,8 +257,7 @@ def remove_client(sock: socket.socket, clean_logout: bool = False) -> None:
     except OSError:
         pass
     if username:
-        event = "Logout" if clean_logout else "Connection lost"
-        logging.info("%s: %s", event, username)
+        logging.info("%s: %s", "Logout" if clean_logout else "Connection lost", username)
         broadcast(build_message("INFO", f"{username} left"))
 
 
@@ -305,14 +275,19 @@ def handle_client(sock: socket.socket, address) -> None:
                 logging.warning("Invalid request from %s: %r (%s)", address, raw, error)
                 send_line(sock, error)
                 continue
+            username = get_username(sock)
+            if command not in {"LOGIN", "HELP"} and not username:
+                logging.warning("Command %s rejected (client not logged in)", command)
+                send_line(sock, build_message("ERROR", "Please LOGIN first"))
+                continue
             try:
                 if command == "UPLOAD":
-                    handle_upload(sock, reader, args)
+                    handle_upload(sock, reader, username, args)
                     continue
                 if command == "DOWNLOAD":
-                    handle_download(sock, args)
+                    handle_download(sock, username, args)
                     continue
-                reply, close_now = handle_command(sock, command, args)
+                reply, close_now = handle_command(sock, username, command, args)
             except (ConnectionError, OSError):
                 raise
             except Exception:
@@ -348,8 +323,7 @@ def main() -> None:
     server.listen()
     server.settimeout(1.0)
     local_ip = get_local_ip()
-    logging.info("Server started on %s:%d (clients connect to %s:%d)",
-                 HOST, PORT, local_ip, PORT)
+    logging.info("Server started on %s:%d (clients connect to %s:%d)", HOST, PORT, local_ip, PORT)
     print(f"Server listening on {HOST}:{PORT}...")
     print(f"Clients should connect to: {local_ip}:{PORT}")
     try:
@@ -361,11 +335,7 @@ def main() -> None:
             logging.info("Connected: %s", address)
             with clients_lock:
                 send_locks[client_socket] = threading.Lock()
-            threading.Thread(
-                target=handle_client,
-                args=(client_socket, address),
-                daemon=True,
-            ).start()
+            threading.Thread(target=handle_client, args=(client_socket, address), daemon=True).start()
     except KeyboardInterrupt:
         print("\nServer stopped.")
         logging.info("Server stopped")

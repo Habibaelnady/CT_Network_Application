@@ -34,3 +34,126 @@
 2026-12-11 00:34:38,687 [INFO] Disconnected: ('127.0.0.1', 51617)
 2026-12-11 00:34:44,002 [INFO] Logout: sara
 2026-12-11 00:34:44,005 [INFO] Disconnected: ('127.0.0.1', 51618)
+2026-12-14 22:11:43,445 [INFO] Server started on 0.0.0.0:5000 (clients connect to 192.168.1.9:5000)
+2026-12-14 22:11:48,399 [INFO] Connected: ('127.0.0.1', 64476)
+2026-12-14 22:11:48,401 [INFO] Connected: ('127.0.0.1', 64477)
+2026-12-14 22:11:48,414 [INFO] Connected: ('127.0.0.1', 64478)
+2026-12-14 22:11:48,414 [INFO] Login: ali
+2026-12-14 22:11:48,414 [INFO] Login: sara
+2026-12-14 22:11:48,414 [WARNING] Login rejected (duplicate username): Ali
+2026-12-14 22:11:48,414 [WARNING] Invalid request from ('127.0.0.1', 64478): 'LOGIN|' (ERROR|LOGIN arguments cannot be empty)
+2026-12-14 22:11:48,416 [INFO] Login: omar
+2026-12-14 22:11:48,416 [INFO] Users list requested by ali
+2026-12-14 22:11:48,416 [INFO] File list requested by ali
+2026-12-14 22:11:48,416 [INFO] Public message from ali
+2026-12-14 22:11:48,416 [INFO] Private message: omar -> Sara
+2026-12-14 22:11:48,416 [INFO] Public message from ali
+2026-12-14 22:11:48,416 [INFO] Users list requested by ali
+2026-12-14 22:11:48,421 [INFO] Upload started: sara uploads smoke_temp.txt (2200 bytes)
+2026-12-14 22:11:48,423 [INFO] INTEGRITY OK: 'C:\\Users\\kuro0\\CT_Network_Application\\server_files\\smoke_temp.txt.a8616126 (sha256=51e460c0acdf4c516ba1e3cf3175ce9d2d21d612c58eef0ec4890ebb37e23334)
+2026-12-14 22:11:48,425 [INFO] Upload OK: smoke_temp.txt from sara (SHA-256 51e460c0acdf4c516ba1e3cf3175ce9d2d21d612c58eef0ec4890ebb37e23334)
+2026-12-14 22:11:48,428 [INFO] Download started: omar downloads sample_upload.txt (27370 bytes, SHA-256 23763f15c5fc43a316858d408b482fe0119bf9fd820f0ca7bcffaf2c34f1f89f)
+2026-12-14 22:11:48,428 [INFO] Download verified by omar: sample_upload.txt (SHA-256 match)
+2026-12-14 22:11:48,428 [INFO] Command executed: ali ran TIME
+2026-12-14 22:11:48,428 [INFO] Command executed: ali ran HOSTNAME
+2026-12-14 22:11:48,459 [INFO] Command executed: ali ran SERVER_INFO
+2026-12-14 22:11:48,460 [INFO] Command executed: ali ran LIST_FILES
+2026-12-14 22:11:48,460 [WARNING] REJECTED [COMMAND] Command not allowed. Allowed: HOSTNAME, LIST_FILES, SERVER_INFO, TIME (input='delete')
+2026-12-14 22:11:48,460 [WARNING] Rejected command from sara: RUN delete
+2026-12-14 22:11:48,462 [WARNING] Download failed: sara requested missing file missing.txt
+2026-12-14 22:11:48,462 [WARNING] REJECTED [PATH] Invalid filename: folders and '..' are not allowed (input='../server.py')
+2026-12-14 22:11:48,463 [WARNING] Download rejected for sara (../server.py): Invalid filename: folders and '..' are not allowed
+2026-12-14 22:11:48,463 [WARNING] Invalid request from ('127.0.0.1', 64477): 'BADCMD' (ERROR|Unknown command)
+2026-12-14 22:11:48,463 [INFO] Logout: ali
+2026-12-14 22:11:48,463 [INFO] Logout: sara
+2026-12-14 22:11:48,463 [INFO] Disconnected: ('127.0.0.1', 64476)
+2026-12-14 22:11:48,463 [INFO] Disconnected: ('127.0.0.1', 64477)
+2026-12-14 22:11:48,463 [INFO] Logout: omar
+2026-12-14 22:11:48,463 [INFO] Disconnected: ('127.0.0.1', 64478)
+2026-12-14 22:27:23,905 [INFO] Server started on 0.0.0.0:5000 (clients connect to 192.168.1.9:5000)
+2026-12-14 22:27:28,871 [INFO] Connected: ('127.0.0.1', 63857)
+2026-12-14 22:27:28,872 [INFO] Login: ali
+2026-12-14 22:27:28,872 [INFO] Connected: ('127.0.0.1', 63858)
+2026-12-14 22:27:28,873 [INFO] Login: sara
+2026-12-14 22:27:28,873 [INFO] Connected: ('127.0.0.1', 63859)
+2026-12-14 22:27:28,874 [WARNING] Login rejected (duplicate username): Ali
+2026-12-14 22:27:28,874 [WARNING] Invalid request from ('127.0.0.1', 63859): 'LOGIN|' (ERROR|LOGIN arguments cannot be empty)
+2026-12-14 22:27:28,874 [INFO] Login: omar
+2026-12-14 22:27:28,875 [INFO] Users list requested by ali
+2026-12-14 22:27:28,875 [INFO] File list requested by ali
+2026-12-14 22:27:28,876 [INFO] Public message from ali
+2026-12-14 22:27:28,876 [INFO] Private message: omar -> Sara
+2026-12-14 22:27:28,876 [INFO] Public message from ali
+2026-12-14 22:27:28,877 [INFO] Users list requested by ali
+2026-12-14 22:27:28,880 [INFO] Upload started: sara uploads smoke_temp.txt (2200 bytes)
+2026-12-14 22:27:28,882 [INFO] INTEGRITY OK: 'C:\\Users\\kuro0\\CT_Network_Application\\server_files\\smoke_temp.txt.358d6836 (sha256=51e460c0acdf4c516ba1e3cf3175ce9d2d21d612c58eef0ec4890ebb37e23334)
+2026-12-14 22:27:28,883 [INFO] Upload OK: smoke_temp.txt from sara (SHA-256 51e460c0acdf4c516ba1e3cf3175ce9d2d21d612c58eef0ec4890ebb37e23334)
+2026-12-14 22:27:28,886 [INFO] Download started: omar downloads sample_upload.txt (27370 bytes, SHA-256 23763f15c5fc43a316858d408b482fe0119bf9fd820f0ca7bcffaf2c34f1f89f)
+2026-12-14 22:27:28,887 [INFO] Download verified by omar: sample_upload.txt (SHA-256 match)
+2026-12-14 22:27:28,887 [INFO] Command executed: ali ran TIME
+2026-12-14 22:27:28,887 [INFO] Command executed: ali ran HOSTNAME
+2026-12-14 22:27:28,921 [INFO] Command executed: ali ran SERVER_INFO
+2026-12-14 22:27:28,922 [INFO] Command executed: ali ran LIST_FILES
+2026-12-14 22:27:28,922 [WARNING] REJECTED [COMMAND] Command not allowed. Allowed: HOSTNAME, LIST_FILES, SERVER_INFO, TIME (input='delete')
+2026-12-14 22:27:28,922 [WARNING] Rejected command from sara: RUN delete
+2026-12-14 22:27:28,925 [WARNING] Download failed: sara requested missing file missing.txt
+2026-12-14 22:27:28,925 [WARNING] REJECTED [PATH] Invalid filename: folders and '..' are not allowed (input='../server.py')
+2026-12-14 22:27:28,926 [WARNING] Download rejected for sara (../server.py): Invalid filename: folders and '..' are not allowed
+2026-12-14 22:27:28,926 [WARNING] Invalid request from ('127.0.0.1', 63858): 'BADCMD' (ERROR|Unknown command)
+2026-12-14 22:27:28,926 [INFO] Logout: ali
+2026-12-14 22:27:28,926 [INFO] Logout: sara
+2026-12-14 22:27:28,926 [INFO] Disconnected: ('127.0.0.1', 63857)
+2026-12-14 22:27:28,927 [INFO] Disconnected: ('127.0.0.1', 63858)
+2026-12-14 22:27:28,927 [INFO] Logout: omar
+2026-12-14 22:27:28,927 [INFO] Disconnected: ('127.0.0.1', 63859)
+2026-12-14 22:59:22,148 [INFO] Server started on 0.0.0.0:5000 (clients connect to 192.168.1.9:5000)
+2026-12-14 22:59:40,160 [INFO] Connected: ('127.0.0.1', 49704)
+2026-12-14 22:59:50,217 [INFO] Connected: ('127.0.0.1', 49713)
+2026-12-14 22:59:53,376 [INFO] Connected: ('127.0.0.1', 49714)
+2026-12-14 23:00:12,817 [INFO] Login: ali
+2026-12-14 23:00:25,321 [INFO] Login: sara
+2026-12-14 23:00:33,962 [WARNING] Login rejected (duplicate username): Ali
+2026-12-14 23:00:40,891 [INFO] Login: omar
+2026-12-14 23:00:59,727 [INFO] Users list requested by ali
+2026-12-14 23:01:21,841 [INFO] Public message from ali
+2026-12-14 23:01:21,841 [INFO] Private message: ali -> sara
+2026-12-14 23:01:36,881 [INFO] Public message from sara
+2026-12-14 23:01:36,881 [INFO] Private message: sara -> sara
+2026-12-14 23:03:48,625 [INFO] File list requested by omar
+2026-12-14 23:04:09,134 [INFO] Upload started: omar uploads sample_upload.txt (27370 bytes)
+2026-12-14 23:04:09,134 [INFO] INTEGRITY OK: 'C:\\Users\\kuro0\\CT_Network_Application\\server_files\\sample_upload.txt.02c4d (sha256=23763f15c5fc43a316858d408b482fe0119bf9fd820f0ca7bcffaf2c34f1f89f)
+2026-12-14 23:04:09,134 [INFO] Upload OK: sample_upload.txt from omar (SHA-256 23763f15c5fc43a316858d408b482fe0119bf9fd820f0ca7bcffaf2c34f1f89f)
+2026-12-14 23:04:34,735 [INFO] Upload started: ali uploads sample_upload.txt (27370 bytes)
+2026-12-14 23:04:34,736 [INFO] INTEGRITY OK: 'C:\\Users\\kuro0\\CT_Network_Application\\server_files\\sample_upload.txt.b3f0a (sha256=23763f15c5fc43a316858d408b482fe0119bf9fd820f0ca7bcffaf2c34f1f89f)
+2026-12-14 23:04:34,736 [INFO] Upload OK: sample_upload.txt from ali (SHA-256 23763f15c5fc43a316858d408b482fe0119bf9fd820f0ca7bcffaf2c34f1f89f)
+2026-12-14 23:05:24,719 [INFO] Upload started: ali uploads sample_upload.txt (27370 bytes)
+2026-12-14 23:05:24,721 [INFO] INTEGRITY OK: 'C:\\Users\\kuro0\\CT_Network_Application\\server_files\\sample_upload.txt.9fa34 (sha256=23763f15c5fc43a316858d408b482fe0119bf9fd820f0ca7bcffaf2c34f1f89f)
+2026-12-14 23:05:24,721 [INFO] Upload OK: sample_upload.txt from ali (SHA-256 23763f15c5fc43a316858d408b482fe0119bf9fd820f0ca7bcffaf2c34f1f89f)
+2026-12-14 23:05:52,737 [INFO] Download started: ali downloads sample_upload.txt (27370 bytes, SHA-256 23763f15c5fc43a316858d408b482fe0119bf9fd820f0ca7bcffaf2c34f1f89f)
+2026-12-14 23:05:52,737 [INFO] Download verified by ali: sample_upload.txt (SHA-256 match)
+2026-12-14 23:07:55,406 [INFO] Command executed: ali ran TIME
+2026-12-14 23:08:51,753 [INFO] Command executed: sara ran SERVER_INFO
+2026-12-14 23:09:03,726 [INFO] Command executed: omar ran HOSTNAME
+2026-12-14 23:09:26,197 [WARNING] REJECTED [COMMAND] Command not allowed. Allowed: HOSTNAME, LIST_FILES, SERVER_INFO, TIME (input='delete')
+2026-12-14 23:09:26,197 [WARNING] Rejected command from ali: RUN delete
+2026-12-14 23:09:34,421 [WARNING] Download failed: sara requested missing file missing.txt
+2026-12-14 23:09:44,913 [WARNING] REJECTED [PATH] Invalid filename: folders and '..' are not allowed (input='../server.py')
+2026-12-14 23:09:44,913 [WARNING] Download rejected for ali (../server.py): Invalid filename: folders and '..' are not allowed
+2026-12-14 23:09:59,986 [WARNING] Invalid request from ('127.0.0.1', 49713): 'BADCMD' (ERROR|Unknown command)
+2026-12-14 23:10:21,785 [WARNING] Invalid request from ('127.0.0.1', 49704): 'OK|Goodbye' (ERROR|Unknown command)
+2026-12-14 23:10:30,964 [WARNING] Invalid request from ('127.0.0.1', 49704): 'OK|Goodbye' (ERROR|Unknown command)
+2026-12-14 23:10:38,881 [INFO] Logout: ali
+2026-12-14 23:10:38,881 [INFO] Disconnected: ('127.0.0.1', 49704)
+2026-12-14 23:10:44,481 [INFO] Logout: sara
+2026-12-14 23:10:44,481 [INFO] Disconnected: ('127.0.0.1', 49713)
+2026-12-14 23:10:47,201 [INFO] Logout: omar
+2026-12-14 23:10:47,201 [INFO] Disconnected: ('127.0.0.1', 49714)
+2026-12-14 23:19:53,843 [INFO] Connected: ('127.0.0.1', 58168)
+2026-12-14 23:20:02,283 [INFO] Login: ali
+2026-12-14 23:20:07,853 [WARNING] REJECTED [SIZE] File size must be between 1 and 52428800 bytes (input=0)
+2026-12-14 23:20:07,853 [WARNING] Upload rejected from ali (test.txt): File size must be between 1 and 52428800 bytes
+2026-12-14 23:20:37,284 [INFO] Upload started: ali uploads test.txt (37 bytes)
+2026-12-14 23:20:37,284 [INFO] INTEGRITY OK: 'C:\\Users\\kuro0\\CT_Network_Application\\server_files\\test.txt.403630b1.part' (sha256=d9f335253097eb1302d43391fca47b4a60fdc50d97bc2abdd1f2889d4b8bea7b)
+2026-12-14 23:20:37,284 [INFO] Upload OK: test.txt from ali (SHA-256 d9f335253097eb1302d43391fca47b4a60fdc50d97bc2abdd1f2889d4b8bea7b)
+2026-12-14 23:21:12,598 [INFO] Logout: ali
+2026-12-14 23:21:12,601 [INFO] Disconnected: ('127.0.0.1', 58168)

@@ -18,6 +18,7 @@ LOG_FILE = os.path.join(BASE_DIR, "server.log")
 SECURITY_LOG_FILE = os.path.join(BASE_DIR, "security.log")
 
 # Validation and security limits
+ALLOWED_COMMANDS = {"TIME", "HOSTNAME", "SERVER_INFO", "LIST_FILES"}
 MAX_FILE_SIZE = 50 * 1024 * 1024
 USERNAME_MIN_LENGTH = 3
 USERNAME_MAX_LENGTH = 20

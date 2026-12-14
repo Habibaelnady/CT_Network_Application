@@ -8,7 +8,7 @@ FILES
   protocol.py                     Message building/parsing/validation, SHA-256 helper, line/bytes reader
   security.py                     Input validation, path-traversal protection, size limits, SHA-256 verification
   config.py                       Shared settings (host, port, chunk size, folders, security limits)
-  test_security.py                Unit tests for security.py (python -m unittest test_security -v)
+  test_cases.py                   Unit tests for security.py (python -m unittest test_cases -v)
   server_files/                   Files stored on the server (clients can list/download them)
   server_files/sample_upload.txt  A sample file you can use to test UPLOAD and DOWNLOAD
   downloads/                      Files downloaded by clients are saved here
@@ -39,6 +39,7 @@ COMMANDS (format: COMMAND|ARG1|ARG2)
   RUN|HOSTNAME            SERVER_INFO, LIST_FILES (anything else is rejected)
   HELP                    Show command list
   LOGOUT                  Disconnect cleanly
+  (Tip: send multiple commands on one line with &&, e.g. MSG|hello && PRIVATE|sara|hi)
 
 FILE TRANSFER + SHA-256
   - The sender calculates SHA-256 in chunks first and sends it with the file metadata:
@@ -65,4 +66,4 @@ DEMO STEPS
 
 UNIT TESTS
   Run from the project folder:
-       python -m unittest test_security -v
+       python -m unittest test_cases -v
